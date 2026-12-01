@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타닥타닥 타자 연습</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #CFE8FF; color: #123B63; font: 17px/1.5 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; }
+  .card { position: relative; width: min(560px, 100%); background: #fff; border-radius: 28px; padding: 46px 28px 24px; box-shadow: 0 8px 0 #9CC8F0; }
+  .badge { position: absolute; top: 14px; right: 16px; font-size: 12px; background: #FFF3C4; color: #7A5600; padding: 3px 10px; border-radius: 999px; }
+  .kicker { margin: 0; font-weight: 700; color: #1E88EC; }
+  h1, .word, .big { font-family: 'Jua', 'Malgun Gothic', sans-serif; font-weight: 400; }
+  h1 { margin: 2px 0 6px; font-size: clamp(26px, 6.6vw, 36px); }
+  h2 { margin: 22px 0 6px; font-size: 19px; }
+  .desc { margin: 0 0 18px; color: #4A6480; }
+  input { width: 100%; font: inherit; font-size: 20px; padding: 12px 16px; border: 3px solid #B9D9F7; border-radius: 16px; outline: none; }
+  input:focus { border-color: #1E88EC; }
+  button { font: inherit; font-weight: 700; font-size: 18px; border: 0; border-radius: 999px; padding: 11px 26px; background: #FFD23F; color: #123B63; box-shadow: 0 4px 0 #D9A900; cursor: pointer; }
+  button.sub { background: #E8F3FD; box-shadow: 0 4px 0 #B9D9F7; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  .info { display: flex; justify-content: space-between; margin: 0; color: #4A6480; }
+  .word { margin: 18px 0; font-size: 58px; text-align: center; letter-spacing: 2px; }
+  .ok { color: #16884C; } .bad { color: #D63B1F; }
+  .big { margin: 0; font-size: 64px; color: #1E88EC; }
+  ol { margin: 0; padding-left: 26px; } li { padding: 3px 0; } li span { float: right; color: #4A6480; }
+  .hide { display: none; }
+  @media (max-width: 480px) { .card { padding: 42px 20px 20px; } .word { font-size: 46px; } }
+</style>
+</head>
+<body>
+<main class="card">
+  <span class="badge">백엔드 없음 · 이 컴퓨터에만 기록</span>
+
+  <!-- 1. 시작 화면 -->
+  <section id="start">
+    <p class="kicker">우리 반 타자 대회</p>
+    <h1>⌨️ 타닥타닥 타자 연습</h1>
+    <p class="desc">낱말 10개를 빠르고 정확하게 쳐 보세요.</p>
+    <input id="name" placeholder="이름" maxlength="12" autocomplete="off">
+    <div class="row"><button id="go">시작하기</button></div>
+  </section>
+
+  <!-- 2. 타자 화면 -->
+  <section id="play" class="hide">
+    <p class="info"><span id="count"></span><span id="timer"></span></p>
+    <div class="word" id="word"></div>
+    <input id="typed" placeholder="낱말을 치고 Enter 또는 Space" autocomplete="off">
+    <p class="info" id="msg">&nbsp;</p>
+  </section>
+
+  <!-- 3. 결과 화면 -->
+  <section id="result" class="hide">
+    <p class="kicker">결과</p>
+    <p class="big" id="score"></p>
+    <p id="detail"></p>
+    <div class="row"><button id="again">다시 하기</button><button class="sub" id="home">처음으로</button></div>
+  </section>
+
+  <!-- 4. 순위표 (시작·결과 화면에서 보임) -->
+  <section id="board">
+    <h2>🏆 순위표</h2>
+    <ol id="rank"></ol>
+  </section>
+</main>
+
+<script>
+// ===== 1. 설정: 낱말 목록과 한 판에 칠 낱말 수 =====
+const WORDS = ['하늘', '바다', '구름', '무지개', '햇살', '나무', '꽃잎', '열매', '다람쥐', '고양이',
+  '강아지', '자전거', '운동장', '도서관', '교실', '친구', '선생님', '급식', '체육복', '연필',
+  '지우개', '공책', '필통', '책가방', '시계', '달리기', '줄넘기', '받아쓰기', '읽기', '훨훨'];
+const ROUND = 10;
+
+// ===== 2. 타수 세기: 한글은 자음·모음 하나를 한 타로 셉니다 (ㅘ, ㄺ처럼 두 번 치는 것은 두 타) =====
+function strokes(text) {
+  let n = 0;
+  for (const ch of text) {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    if (c < 0 || c > 11171) { n += 1; continue; }
+    const mid = Math.floor(c / 28) % 21, end = c % 28;
+    n += 1 + ([9, 10, 11, 14, 15, 16, 19].includes(mid) ? 2 : 1);
+    if (end) n += [3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18].includes(end) ? 2 : 1;
+  }
+  return n;
+}
+
+// ===== 3. 게임 진행 =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let list = [], idx = 0, correct = 0, okStrokes = 0, t0 = 0, tick = null;
+
+function show(id) {
+  ['start', 'play', 'result'].forEach(s => $(s).classList.toggle('hide', s !== id));
+  $('board').classList.toggle('hide', id === 'play');
+}
+
+function startGame() {
+  if (!$('name').value.trim()) { $('name').placeholder = '이름을 먼저 쓰세요'; $('name').focus(); return; }
+  list = [...WORDS].sort(() => Math.random() - 0.5).slice(0, ROUND);
+  idx = 0; correct = 0; okStrokes = 0; t0 = performance.now();
+  $('msg').innerHTML = '&nbsp;'; $('timer').textContent = '0.0초';
+  show('play'); nextWord(); $('typed').focus();
+  clearInterval(tick);
+  tick = setInterval(() => { $('timer').textContent = ((performance.now() - t0) / 1000).toFixed(1) + '초'; }, 100);
+}
+
+function nextWord() {
+  $('count').textContent = `${idx + 1} / ${ROUND}`;
+  $('word').textContent = list[idx];
+  $('typed').value = '';
+}
+
+// 친 낱말이 정답과 같은지 비교합니다
+function check(typed) {
+  const word = list[idx];
+  if (typed === word) {
+    correct++; okStrokes += strokes(word);
+    $('msg').textContent = '맞았어요!'; $('msg').className = 'info ok';
+  } else {
+    $('msg').textContent = `틀렸어요 (정답: ${word})`; $('msg').className = 'info bad';
+  }
+  idx++;
+  if (idx < ROUND) nextWord(); else finish();
+}
+
+function submit() {
+  const v = $('typed').value.trim();
+  if (v && idx < ROUND) check(v);
+}
+
+// Enter는 한글 조합이 끝난 뒤(keyup)에, Space는 띄어쓰기가 들어오는 순간 제출합니다
+$('typed').addEventListener('keyup', e => { if (e.key === 'Enter' && !e.isComposing) submit(); });
+$('typed').addEventListener('input', () => { if ($('typed').value.endsWith(' ') && !list[idx]?.includes(' ')) submit(); });
+
+async function finish() {
+  clearInterval(tick);
+  const sec = (performance.now() - t0) / 1000;
+  const speed = Math.round(okStrokes / sec * 60);     // 타수: 1분에 몇 타
+  const acc = Math.round(correct / ROUND * 100);     // 정확도: 맞힌 낱말 비율
+  const score = Math.round(speed * acc / 100);       // 점수: 빠르고 정확할수록 높게
+  const rec = { name: $('name').value.trim(), score, speed, acc, sec: +sec.toFixed(1), at: new Date().toISOString() };
+  $('score').textContent = score + '점';
+  $('detail').textContent = `타수 ${speed}타/분 · 정확도 ${acc}% (${correct}/${ROUND}) · ${rec.sec}초`;
+  show('result');
+  await saveScore(rec);
+  drawRank();
+}
+
+$('go').onclick = startGame;
+$('name').addEventListener('keyup', e => { if (e.key === 'Enter' && !e.isComposing) startGame(); });
+$('again').onclick = startGame;
+$('home').onclick = () => { show('start'); drawRank(); };
+
+// ===== 4. 백엔드 자리 =====
+// 지금은 점수를 이 브라우저(localStorage)에만 저장합니다. 다른 브라우저·컴퓨터와는 공유되지 않습니다.
+// 파이어베이스나 슈퍼베이스에 붙일 때는 아래 두 함수만 바꾸면 됩니다.
+const KEY = 'typing_scores';
+async function loadScores() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+}
+async function saveScore(rec) {
+  const all = await loadScores();
+  all.push(rec);
+  localStorage.setItem(KEY, JSON.stringify(all));
+}
+
+// ===== 5. 순위표: 점수 높은 순으로 10명 =====
+async function drawRank() {
+  const top = (await loadScores()).sort((a, b) => b.score - a.score).slice(0, 10);
+  $('rank').innerHTML = top.length
+    ? top.map(r => `<li>${esc(r.name)} <span>${r.score}점 · ${r.speed}타 · ${r.acc}%</span></li>`).join('')
+    : '<li>아직 기록이 없어요</li>';
+}
+drawRank();
+</script>
+</body>
+</html>
