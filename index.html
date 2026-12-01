@@ -34,7 +34,7 @@
 </head>
 <body>
 <main class="card">
-  <span class="badge">백엔드 없음 · 이 컴퓨터에만 기록</span>
+  <span class="badge">슈퍼베이스 · 전체 순위 공유</span>
 
   <!-- 1. 시작 화면 -->
   <section id="start">
@@ -170,17 +170,30 @@ $('name').addEventListener('keyup', e => { if (e.key === 'Enter' && !e.isComposi
 $('again').onclick = startGame;
 $('home').onclick = () => { show('start'); drawRank(); };
 
-// ===== 4. 백엔드 자리 =====
-// 지금은 점수를 이 브라우저(localStorage)에만 저장합니다. 다른 브라우저·컴퓨터와는 공유되지 않습니다.
-// 파이어베이스나 슈퍼베이스에 붙일 때는 아래 두 함수만 바꾸면 됩니다.
-const KEY = 'typing_scores';
+// ===== 4. 백엔드 자리 (슈퍼베이스) =====
+const SB_URL = 'https://hcuspqwyuxuabkgipcjt.supabase.co';
+const SB_KEY = 'sb_publishable_aVB1kT6spOOApSbhLDXetA_dfwKG3ho';
+const SB_HEADERS = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
+
 async function loadScores() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/scores?select=name,score,speed,acc,at&order=score.desc&limit=10`, {
+      headers: SB_HEADERS
+    });
+    return res.ok ? await res.json() : [];
+  } catch (e) {
+    return [];
+  }
 }
+
 async function saveScore(rec) {
-  const all = await loadScores();
-  all.push(rec);
-  localStorage.setItem(KEY, JSON.stringify(all));
+  try {
+    await fetch(`${SB_URL}/rest/v1/scores`, {
+      method: 'POST',
+      headers: { ...SB_HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ name: rec.name, score: rec.score, speed: rec.speed, acc: rec.acc, at: rec.at })
+    });
+  } catch (e) {}
 }
 
 // ===== 5. 순위표: 점수 높은 순으로 10명 =====
