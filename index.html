@@ -142,7 +142,8 @@ async function finish() {
   const score = Math.round(speed * acc / 100);       // 점수: 빠르고 정확할수록 높게
   const rec = { name: $('name').value.trim(), score, speed, acc, sec: +sec.toFixed(1), at: new Date().toISOString() };
   $('score').textContent = score + '점';
-  $('detail').textContent = `타수 ${speed}타/분 · 정확도 ${acc}% (${correct}/${ROUND}) · ${rec.sec}초`;
+  const today = new Date().toLocaleDateString('ko-KR');
+  $('detail').textContent = `타수 ${speed}타/분 · 정확도 ${acc}% (${correct}/${ROUND}) · ${rec.sec}초 · ${today}`;
   show('result');
   await saveScore(rec);
   drawRank();
