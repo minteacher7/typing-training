@@ -115,7 +115,7 @@ function nextWord() {
 // 친 낱말이 정답과 같은지 비교합니다
 function check(typed) {
   const word = list[idx];
-  if (typed === word) {
+  if (typed === word.slice(0, -1)) {
     correct++; okStrokes += strokes(word);
     $('msg').textContent = '맞았어요!'; $('msg').className = 'info ok';
   } else {
