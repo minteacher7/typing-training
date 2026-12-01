@@ -19,6 +19,9 @@
   input:focus { border-color: #1E88EC; }
   button { font: inherit; font-weight: 700; font-size: 18px; border: 0; border-radius: 999px; padding: 11px 26px; background: #FFD23F; color: #123B63; box-shadow: 0 4px 0 #D9A900; cursor: pointer; }
   button.sub { background: #E8F3FD; box-shadow: 0 4px 0 #B9D9F7; }
+  .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .cat { font-size: 15px; padding: 8px 16px; background: #E8F3FD; box-shadow: 0 3px 0 #B9D9F7; }
+  .cat.active { background: #1E88EC; color: #fff; box-shadow: 0 3px 0 #0F5CA8; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
   .info { display: flex; justify-content: space-between; margin: 0; color: #4A6480; }
   .word { margin: 18px 0; font-size: 58px; text-align: center; letter-spacing: 2px; }
@@ -39,6 +42,11 @@
     <h1>⌨️ 타닥타닥 타자 연습</h1>
     <p class="desc">낱말 10개를 빠르고 정확하게 쳐 보세요. 오늘도 힘차게 타닥타닥!</p>
     <input id="name" placeholder="이름" maxlength="12" autocomplete="off">
+    <div class="cats" id="cats">
+      <button type="button" class="cat active" data-cat="과일">과일</button>
+      <button type="button" class="cat" data-cat="동물">동물</button>
+      <button type="button" class="cat" data-cat="학교">학교</button>
+    </div>
     <div class="row"><button id="go">시작하기</button></div>
   </section>
 
@@ -67,10 +75,11 @@
 
 <script>
 // ===== 1. 설정: 낱말 목록과 한 판에 칠 낱말 수 =====
-const WORDS = ['하늘', '바다', '구름', '무지개', '햇살', '나무', '꽃잎', '열매', '다람쥐', '고양이',
-  '강아지', '자전거', '운동장', '도서관', '교실', '친구', '선생님', '급식', '체육복', '연필',
-  '지우개', '공책', '필통', '책가방', '시계', '달리기', '줄넘기', '받아쓰기', '읽기', '훨훨',
-  '인천만월초등학교', '운동회'];
+const WORDS = {
+  과일: ['사과', '바나나', '포도', '딸기', '수박', '참외', '복숭아', '오렌지', '귤', '키위', '파인애플', '망고', '체리', '자두', '배'],
+  동물: ['다람쥐', '고양이', '강아지', '토끼', '호랑이', '사자', '코끼리', '기린', '원숭이', '판다', '펭귄', '돌고래', '부엉이', '여우', '거북이'],
+  학교: ['운동장', '도서관', '교실', '친구', '선생님', '급식', '체육복', '연필', '지우개', '공책', '필통', '책가방', '받아쓰기', '운동회', '칠판']
+};
 const ROUND = 10;
 
 // ===== 2. 타수 세기: 한글은 자음·모음 하나를 한 타로 셉니다 (ㅘ, ㄺ처럼 두 번 치는 것은 두 타) =====
@@ -89,7 +98,14 @@ function strokes(text) {
 // ===== 3. 게임 진행 =====
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-let list = [], idx = 0, correct = 0, okStrokes = 0, t0 = 0, tick = null;
+let list = [], idx = 0, correct = 0, okStrokes = 0, t0 = 0, tick = null, cat = '과일';
+
+$('cats').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-cat]');
+  if (!btn) return;
+  cat = btn.dataset.cat;
+  $('cats').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+});
 
 function show(id) {
   ['start', 'play', 'result'].forEach(s => $(s).classList.toggle('hide', s !== id));
@@ -98,7 +114,7 @@ function show(id) {
 
 function startGame() {
   if (!$('name').value.trim()) { $('name').placeholder = '이름을 먼저 쓰세요'; $('name').focus(); return; }
-  list = [...WORDS].sort(() => Math.random() - 0.5).slice(0, ROUND);
+  list = [...WORDS[cat]].sort(() => Math.random() - 0.5).slice(0, ROUND);
   idx = 0; correct = 0; okStrokes = 0; t0 = performance.now();
   $('msg').innerHTML = '&nbsp;'; $('timer').textContent = '0.0초';
   show('play'); nextWord(); $('typed').focus();
